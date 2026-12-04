@@ -7,9 +7,10 @@ cuff, and a two-part blade with light-blue card zones (3 + 2) and red markers. E
 meshes, so the hub is round and the blade has a bevelled edge) and painted here (one texture atlas plus its _e glow
 layer), so nothing comes from someone else's model.
 
-Rest pose is standby, like a TIE fighter: the 3-zone wing in front of the hub, the 2-zone wing behind it, both along
-the arm. `deploy` slides the 3-zone wing along the arm and swings the 2-zone wing over the hub onto its end, which
-gives the bent 5-zone blade; `fold` plays it backwards.
+Rest pose is standby, like a TIE fighter: the 3-zone wing behind the hub, the 2-zone wing in front of it, both along
+the arm. `deploy` slides the 3-zone wing along the arm and swings the 2-zone wing round under the hub onto its end,
+which gives the bent 5-zone blade behind the arm; `fold` plays it backwards. (The shapes are laid out with the blade
+in front and mirrored at the end, see MIRROR_Z.)
 
 Coordinates are Figura's (pixels, y up): the left arm is the box x 4..8, y 12..24, z -2..2, the hand at y 12, the
 player faces -z. The disk's face looks out from the arm (+x).
@@ -84,6 +85,9 @@ JOINT_Y = 14.0  # where the two wings meet in the duel pose (inner corner)
 BEND = 22.0  # degrees between the wings in the duel pose
 LIFT = 3.8  # how high the 2-zone wing lifts while it swings over the hub
 SCALE = 0.8  # the disk (not the cuff) is drawn at this size, about the hub's underside centre
+# The layout below puts the blade in front of the arm (-z); MIRROR_Z = -1 mirrors the whole disk so the blade sits
+# behind the arm (+z) when it hangs down, which is the side below the hub when the forearm is held across the chest.
+MIRROR_Z = -1
 
 LP_TEXT = "8000"
 FONT = {  # 3x5 digits
@@ -312,9 +316,9 @@ DISPLAY_AT = (15.6, 19.6, -0.8, 0.8)
 def lp_bar(y, z):
     y0, y1, z0, z1 = DISPLAY_AT
     if y0 < y < y1 and z0 < z < z1:
-        # digits read along the bar from the elbow towards the hand, upright with +z up (as seen in game, where
-        # Blockbench space shows mirrored)
-        col = int((y1 - y) * D) - 1
+        # digits read along the bar from the hand towards the elbow, upright when the blade is below the hub, as seen
+        # in game (which shows Blockbench space mirrored); MIRROR_Z flips the reading direction
+        col = int(((y1 - y) if MIRROR_Z > 0 else (y - y0)) * D) - 1
         row = int((z1 - z) * D) - 1
         if 0 <= row < 5 and col >= 0:
             digit, x = divmod(col, 4)
@@ -589,7 +593,8 @@ def main():
     atlas, parts, slide, phi, pivot = build()
 
     def scaled(p):
-        return (X0 + (p[0] - X0) * SCALE, HUB[0] + (p[1] - HUB[0]) * SCALE, HUB[1] + (p[2] - HUB[1]) * SCALE)
+        return (X0 + (p[0] - X0) * SCALE, HUB[0] + (p[1] - HUB[0]) * SCALE,
+                HUB[1] + (p[2] - HUB[1]) * SCALE * MIRROR_Z)
     for name, meshes in parts.items():
         if name != "Bracer":
             for mesh in meshes:
@@ -610,8 +615,8 @@ def main():
 
     # Blockbench shows a keyframe rotation x as -x and a position x as -x (see DiskModel.boneTransforms).
     zero = (0, 0, 0)
-    turn = (-phi, 0, 0)
-    half_turn = (-phi / 2, 0, 0)
+    turn = (-phi * MIRROR_Z, 0, 0)  # a mirrored rotation turns the other way
+    half_turn = (-phi * MIRROR_Z / 2, 0, 0)
     lifted = (-LIFT * SCALE, 0, 0)
     out = (0, slide * -1, 0)  # position y is applied as is: slide the wing back by -slide
     three = groups["WingThree"]["uuid"]
